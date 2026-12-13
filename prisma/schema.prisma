@@ -1,0 +1,161 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum InvestmentStatus {
+  OPEN
+  CLOSED
+}
+
+enum InvestmentKind {
+  CHOCOLATE
+  TEXTILE
+}
+
+enum SaleType {
+  CASH
+  CREDIT
+  PARTIAL_CREDIT
+}
+
+enum CashPurpose {
+  /// legacy / uncategorised
+  GENERAL
+  INVESTOR
+  SALES
+  COST
+}
+
+enum CashDirection {
+  IN
+  OUT
+}
+
+enum CostType {
+  TRANSPORTATION
+  PROMOTION
+  OTHER
+}
+
+model Investment {
+  id            String           @id @default(cuid())
+  code          String           @unique
+  /// Which business this investment belongs to (chocolates and textiles are managed separately)
+  kind          InvestmentKind   @default(CHOCOLATE)
+  investorName  String
+  /// Short investor code (textiles), e.g. RZ1
+  investorCode  String           @default("")
+  description   String           @default("")
+  status        InvestmentStatus @default(OPEN)
+  manualClosed  Boolean          @default(false)
+  /// Total purchase cost in LKR, entered manually (never auto-calculated)
+  purchaseCost  Float            @default(0)
+  clearanceCost Float            @default(0)
+  closedAt      DateTime?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  items       Item[]
+  costs       Cost[]
+  sales       Sale[]
+  cashEntries CashEntry[]
+
+  @@index([kind])
+}
+
+/// Manual cash ledger entries (cash in / cash out)
+model CashEntry {
+  id           String        @id @default(cuid())
+  investmentId String
+  investment   Investment    @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  direction    CashDirection
+  /// Category: INVESTOR (in = from investor, adds to investment amount; out = to investor, reduces it), SALES (cash in), COST (cash out)
+  purpose      CashPurpose   @default(GENERAL)
+  amount       Float
+  date         DateTime      @default(now())
+  description  String        @default("")
+  createdAt    DateTime      @default(now())
+
+  @@index([investmentId])
+}
+
+model Item {
+  id                String     @id @default(cuid())
+  investmentId      String
+  investment        Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  name              String
+  quantity          Int
+  /// price per piece in LKR
+  unitPrice         Float
+  /// weight per piece in grams (chocolates; 0 for textiles)
+  unitWeight        Float
+  /// item code, e.g. 001 (textiles)
+  code              String     @default("")
+  /// clearance cost per piece in LKR (textiles; chocolates use the investment-level clearance cost)
+  clearancePerPiece Float      @default(0)
+  createdAt         DateTime   @default(now())
+
+  saleLines SaleLine[]
+
+  @@index([investmentId])
+}
+
+model Cost {
+  id           String     @id @default(cuid())
+  investmentId String
+  investment   Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  type         CostType
+  description  String     @default("")
+  amount       Float
+  date         DateTime   @default(now())
+
+  @@index([investmentId])
+}
+
+model Sale {
+  id           String     @id @default(cuid())
+  investmentId String
+  investment   Investment @relation(fields: [investmentId], references: [id], onDelete: Cascade)
+  buyerName    String
+  type         SaleType   @default(CASH)
+  date         DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+
+  lines    SaleLine[]
+  payments SalePayment[]
+
+  @@index([investmentId])
+}
+
+/// Money received for a sale (full amount for cash sales, instalments for credit)
+model SalePayment {
+  id        String   @id @default(cuid())
+  saleId    String
+  sale      Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  amount    Float
+  date      DateTime @default(now())
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([saleId])
+}
+
+model SaleLine {
+  id        String @id @default(cuid())
+  saleId    String
+  sale      Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  itemId    String
+  item      Item   @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  quantity  Int
+  /// selling price per piece in LKR
+  unitPrice Float
+
+  @@index([saleId])
+  @@index([itemId])
+}
