@@ -27,11 +27,12 @@ async function buildResponse({ params }: { params: Promise<{ id: string; saleId:
   });
   if (!sale) return new NextResponse("Not found", { status: 404 });
 
-  const invoiceNo = `${sale.investment.code}-${sale.id.slice(-6).toUpperCase()}`;
+  // The invoice number carries the brand, not the internal investment code.
+  const brand = sale.investment.kind === "TEXTILE" ? "STREETFIT" : "CHOCOFY";
+  const invoiceNo = `${brand}-${sale.id.slice(-6).toUpperCase()}`;
   const pdf = await buildInvoicePdf({
-    brand: sale.investment.kind === "TEXTILE" ? "STREETFIT" : "CHOCOFY",
+    brand,
     invoiceNo,
-    investmentCode: sale.investment.code,
     buyerName: sale.buyerName,
     date: dateStr(sale.date),
     saleType: sale.type,

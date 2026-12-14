@@ -5,7 +5,6 @@ export type InvoiceData = {
   /** Which business issues the invoice (decides the logo) */
   brand: "CHOCOFY" | "STREETFIT";
   invoiceNo: string;
-  investmentCode: string;
   buyerName: string;
   date: string;
   saleType: "CASH" | "CREDIT" | "PARTIAL_CREDIT";
