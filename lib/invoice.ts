@@ -13,6 +13,14 @@ export type InvoiceData = {
   lines: { name: string; quantity: number; unitPrice: number }[];
 };
 
+/** Decode into a standalone Uint8Array (pdf-lib reads the underlying ArrayBuffer, so a pooled Node Buffer can break it). */
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
 const money = (n: number) =>
   "LKR " + n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const int = (n: number) => n.toLocaleString("en-US");
@@ -21,7 +29,7 @@ export async function buildInvoicePdf(d: InvoiceData): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
-  const logo = await pdf.embedJpg(Buffer.from(d.brand === "CHOCOFY" ? CHOCOFY_LOGO_BASE64 : STREETFIT_LOGO_BASE64, "base64"));
+  const logo = await pdf.embedJpg(base64ToBytes(d.brand === "CHOCOFY" ? CHOCOFY_LOGO_BASE64 : STREETFIT_LOGO_BASE64));
   const logoH = 56;
   const logoW = (logo.width / logo.height) * logoH;
 
